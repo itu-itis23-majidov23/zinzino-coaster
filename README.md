@@ -84,7 +84,7 @@ mosquitto -v
 
 ```bash
 # Clone repository
-git clone https://github.com/your-repo/zinzino-coaster.git
+[git clone https://github.com/itu-itis23-majidov23/zinzino-coaster.git
 cd zinzino-coaster
 
 # Open in VS Code with PlatformIO
