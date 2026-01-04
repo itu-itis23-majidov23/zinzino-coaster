@@ -50,8 +50,8 @@ ESP32-C3 Super Mini
 ## 💻 Software Requirements
 
 ### Development Tools
-1. **PlatformIO** (recommended) or Arduino IDE
-2. **Visual Studio Code** (for PlatformIO)
+1. PlatformIO or **Arduino IDE** (recommended)
+2. **Visual Studio Code** (for PlatformIO
 3. **Git** (for version control)
 
 ### Libraries (auto-installed via PlatformIO)
@@ -91,18 +91,7 @@ cd zinzino-coaster
 code .
 ```
 
-### Step 2: Configure and Upload
-
-```bash
-# Build firmware
-pio run
-
-# Upload to ESP32-C3
-pio run --target upload
-
-# Monitor serial output
-pio device monitor
-```
+### Step 2: Configure and Upload the ino file to esp32
 
 ### Step 3: First-Time Provisioning
 
