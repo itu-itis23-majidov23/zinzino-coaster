@@ -1,6 +1,6 @@
 # 🥤 Zinzino Smart Coaster - Complete System
 
-Production-ready IoT firmware for ESP32-C3 that detects glass placement and communicates status via MQTT. Battery-powered with USB Type-C charging.
+Production-ready IoT firmware for ESP32-C3 that detects glass placement and reports status over **MQTT or an HTTP API**. Includes a dedicated glass-change LED, and is battery-powered with USB Type-C charging.
 
 ---
 
@@ -9,15 +9,17 @@ Production-ready IoT firmware for ESP32-C3 that detects glass placement and comm
 1. [Hardware Requirements](#hardware-requirements)
 2. [Power Architecture](#power-architecture)
 3. [Software Requirements](#software-requirements)
-4. [Quick Start Guide](#quick-start-guide)
-5. [System Architecture](#system-architecture)
-6. [WiFi Provisioning](#wifi-provisioning)
-7. [MQTT Communication](#mqtt-communication)
-8. [LED Status Indicators](#led-status-indicators)
-9. [Boot & Power States](#boot--power-states)
-10. [Troubleshooting](#troubleshooting)
-11. [Mobile App Integration](#mobile-app-integration)
-12. [Production Deployment](#production-deployment)
+4. [Firmware Variants](#firmware-variants)
+5. [Quick Start Guide](#quick-start-guide)
+6. [System Architecture](#system-architecture)
+7. [WiFi Provisioning](#wifi-provisioning)
+8. [MQTT Communication](#mqtt-communication)
+9. [HTTP Endpoint Communication](#http-endpoint-communication)
+10. [LED Status Indicators](#led-status-indicators)
+11. [Boot & Power States](#boot--power-states)
+12. [Troubleshooting](#troubleshooting)
+13. [Mobile App Integration](#mobile-app-integration)
+14. [Production Deployment](#production-deployment)
 
 ---
 
@@ -31,6 +33,7 @@ Production-ready IoT firmware for ESP32-C3 that detects glass placement and comm
 - **4-Pin Push Button** (6×6×5 mm, WiFi provisioning/factory reset) - Connected to GPIO 5
 - **IC-192B "Çıt Çıt" Switch** (main system power ON/OFF)
 - **External Status LED** - Connected to GPIO 8
+- **Glass Indicator LED** (pulses for 3s on each glass placement/removal) - Connected to GPIO 10
 
 ### Wiring Diagram
 ```
@@ -63,6 +66,8 @@ Battery Power System
 │           │                 │
 │           │  GPIO 8  ●──────┼──── Status LED ──[220Ω]──── GND
 │           │                 │
+│           │  GPIO 10 ●──────┼──── Glass LED ──[220Ω]──── GND
+│           │                 │
 │           └─────────────────┘
 │                                              │
 └──────────────────────────────────────────────┘
@@ -75,8 +80,9 @@ Battery Power System
 | IC162 Microswitch | GPIO 4 | Glass detection | One side to GPIO 4, other to GND |
 | Push Button | GPIO 5 | Provisioning/Factory Reset | One side to GPIO 5, other to GND |
 | Status LED | GPIO 8 | System status indicator | Anode to GPIO 8, cathode to GND via 220Ω resistor |
+| Glass LED | GPIO 10 | Glass-change indicator (3s pulse) | Anode to GPIO 10, cathode to GND via 220Ω resistor |
 
-**Note**: Both microswitch and push button use internal pull-up resistors. Active-low configuration (pressed = LOW).
+**Note**: Both microswitch and push button use internal pull-up resistors. Active-low configuration (pressed = LOW). Both LEDs are active-high (GPIO HIGH = lit).
 
 ---
 
@@ -146,9 +152,9 @@ The firmware is designed to support low-power operation:
 3. **Git** (for version control)
 
 ### Libraries (auto-installed via PlatformIO)
-- `PubSubClient` v2.8+ (MQTT)
+- `PubSubClient` v2.8+ (MQTT — used by the MQTT variant only)
 - `ArduinoJson` v6.21+ (JSON handling)
-- `ESP32 Arduino Core` v2.0.14+
+- `ESP32 Arduino Core` v2.0.14+ (provides `HTTPClient` / `WiFiClientSecure` for the HTTP variant)
 
 ### MQTT Broker Options
 
@@ -167,6 +173,39 @@ mosquitto -v
 - CloudMQTT
 - Self-hosted Mosquitto with TLS
 
+> Only needed for the **MQTT variant**. The **HTTP Endpoint variant** talks to your own web API and needs no broker.
+
+---
+
+## 🔀 Firmware Variants
+
+The project ships **two interchangeable firmware sketches**. They share the same WiFi provisioning, state machine, buttons, status LED, and 3-second glass LED — they differ only in **how glass status is sent off the device**.
+
+| Variant | Sketch | Transport | Provisioning collects |
+|---------|--------|-----------|------------------------|
+| **MQTT** (default) | `zinzino_system/zinzino_system.ino` | Publishes to an MQTT broker (`zinzino/{id}/status`) | WiFi + MQTT broker / port / user / pass |
+| **HTTP Endpoint** | `zinzino_endpoint/zinzino_endpoint.ino` | `HTTP POST` of JSON to a hardcoded API URL | WiFi only |
+
+PlatformIO compiles **every `.ino` in `src_dir` together**, so exactly one variant is built at a time. Pick one via `src_dir` in `platformio.ini`:
+
+```ini
+[platformio]
+src_dir = zinzino_system      ; MQTT variant (default)
+; src_dir = zinzino_endpoint  ; HTTP endpoint variant
+```
+
+…or build/flash one variant without editing the file:
+
+```bash
+PLATFORMIO_SRC_DIR=zinzino_endpoint pio run --target upload
+```
+
+For the HTTP variant, set your API URL at the top of `zinzino_endpoint.ino`:
+
+```cpp
+#define API_ENDPOINT "https://api.example.com/glass"  // replace with your server URL
+```
+
 ---
 
 ## 🚀 Quick Start Guide
@@ -177,8 +216,9 @@ mosquitto -v
 2. **Wire TP4056 output to IC-192B switch**: OUT+ through switch to ESP32-C3 5V
 3. **Connect microswitch to GPIO 4 and GND**
 4. **Connect push button to GPIO 5 and GND**
-5. **Connect LED to GPIO 8** via 220Ω resistor to GND
-6. **Charge battery**: Connect USB-C cable, wait for blue LED (full charge)
+5. **Connect status LED to GPIO 8** via 220Ω resistor to GND
+6. **Connect glass LED to GPIO 10** via 220Ω resistor to GND
+7. **Charge battery**: Connect USB-C cable, wait for blue LED (full charge)
 
 ### Step 2: Clone and Open Project
 
@@ -215,13 +255,15 @@ pio device monitor
 
 1. **Connect phone to WiFi**: `Zinzino_XXXXXXXX`
 2. **Browser auto-opens** to configuration page
-3. **Enter credentials**:
+3. **Enter credentials** (MQTT variant):
    - WiFi SSID
    - WiFi Password
    - MQTT Broker address
    - MQTT Port (default: 1883)
    - MQTT Username (optional)
    - MQTT Password (optional)
+
+   > **HTTP Endpoint variant:** the form only asks for **WiFi SSID + password** — the API URL is hardcoded in the sketch.
 4. **Click "Connect"**
 5. **Device reboots** and connects to home WiFi
 
@@ -235,6 +277,8 @@ mosquitto_sub -h localhost -t "zinzino/+/status" -v
 # You should see:
 # zinzino/XXXXXXXX/status {"glass":"ON","timestamp":12345,"device_id":"XXXXXXXX"}
 ```
+
+> **HTTP Endpoint variant:** there's no broker to subscribe to — watch your server logs, or the device's serial monitor for `[API] POST https://… -> {...}` and `[API] Response 200` lines.
 
 ---
 
@@ -287,7 +331,9 @@ mosquitto_sub -h localhost -t "zinzino/+/status" -v
 ✅ **Factory Reset** - Hold provision button 10s to clear all settings  
 ✅ **Captive Portal** - Automatic browser redirect for easy setup  
 ✅ **mDNS Discovery** - Device accessible at `zinzino_XXXXXXXX.local`  
-✅ **MQTT QoS** - Retained messages with Last Will Testament  
+✅ **MQTT QoS** - Retained messages with Last Will Testament (MQTT variant)  
+✅ **Pluggable Transport** - Report over an MQTT broker or HTTP POST to your own API  
+✅ **Glass-Change LED** - Dedicated LED pulses 3s on every glass placement/removal  
 ✅ **Battery-Powered** - Optimized for portable operation  
 ✅ **USB-C Charging** - Modern, reversible charging connector  
 
@@ -393,6 +439,26 @@ zinzino/{device_id}/battery   → Battery status (future feature)
 
 ---
 
+## 🌐 HTTP Endpoint Communication
+
+Used by the **HTTP Endpoint variant** (`zinzino_endpoint.ino`) in place of MQTT. On every glass change — and once when the device first connects — it sends:
+
+```http
+POST <API_ENDPOINT>
+Content-Type: application/json
+
+{"glass":"ON","timestamp":123456789,"device_id":"ABCD1234"}
+```
+
+- **Endpoint**: hardcoded via `#define API_ENDPOINT` (placeholder `https://api.example.com/glass` until your server is live)
+- **TLS**: certificate validation is disabled (`setInsecure()`) for testing — pin your CA with `setCACert()` for production
+- **Timeout**: 5s per request; the POST blocks the main loop, but button/LED handling continues on the second core
+- No broker, retained messages, or LWT — those are MQTT-only features
+
+> The placeholder URL logs `[API] POST failed` until you replace it with a real endpoint.
+
+---
+
 ## 💡 LED Status Indicators
 
 | Pattern | State | Description |
@@ -406,6 +472,16 @@ zinzino/{device_id}/battery   → Battery status (future feature)
 | 🟡 **Two Quick Blinks** | Low Battery | Battery voltage below 3.4V (future) |
 
 **Note**: When device is powered off via IC-192B switch, all LEDs are off regardless of battery charge state.
+
+### Glass Indicator LED (GPIO 10)
+
+Separate from the status LED. It **pulses on for 3 seconds** each time a glass is placed on or removed from the coaster, then turns off. It's driven directly from the glass microswitch in the main loop, so it works even when WiFi / MQTT / HTTP is down.
+
+| Event | Glass LED |
+|-------|-----------|
+| Glass placed (OFF → ON) | On for 3s, then off |
+| Glass removed (ON → OFF) | On for 3s, then off |
+| No change | Off |
 
 ---
 
