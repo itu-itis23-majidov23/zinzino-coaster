@@ -1,6 +1,6 @@
 // ============================================================================
 // Smart Coaster - Complete Production Firmware for ESP32-C3
-// Zinzino Project - main.cpp
+// Zinzino Project - zinzino_system.ino
 // ============================================================================
 
 #include <WiFi.h>
@@ -18,6 +18,7 @@
 #define BUTTON_GLASS_PIN 4
 #define BUTTON_PROVISION_PIN 5
 #define LED_STATUS_PIN 8
+#define LED_GLASS_PIN 10  // External LED: pulses 3s on each glass change
 
 #define DEBOUNCE_DELAY 50
 #define FACTORY_RESET_HOLD_TIME 10000
@@ -59,8 +60,11 @@ enum SystemState {
 SystemState currentState = STATE_INIT;
 SystemState previousState = STATE_INIT;
 
-// Flag for factory reset request (volatile for thread safety)
+// Flags set by the Core 0 button task and consumed by the main loop on Core 1.
+// volatile so the cross-core writes are observed; both are single-writer
+// (Core 0) / single-reader (Core 1), which keeps them safe without a lock.
 volatile bool factoryResetRequested = false;
+volatile bool provisionRequested = false;
 
 // ============================================================================
 // BUTTON MANAGER
@@ -90,10 +94,7 @@ private:
   static void IRAM_ATTR glassISR() {
     if (instance) instance->glassDetector.stateChanged = true;
   }
-
-  static void IRAM_ATTR provisionISR() {
-    if (instance) instance->provisionButton.stateChanged = true;
-  }
+  // The provision button is polled by the Core 0 task, so it needs no ISR.
 
   bool processButton(Button& btn, bool& state) {
     if (!btn.stateChanged) return false;
@@ -129,7 +130,6 @@ public:
     pinMode(glassDetector.pin, INPUT_PULLUP);
     pinMode(provisionButton.pin, INPUT_PULLUP);
     attachInterrupt(digitalPinToInterrupt(glassDetector.pin), glassISR, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(provisionButton.pin), provisionISR, CHANGE);
     Serial.println("[BTN] Initialized");
   }
 
@@ -137,23 +137,10 @@ public:
     return processButton(glassDetector, glassPresent);
   }
 
-  bool checkProvisionButton(bool& pressed) {
-    return processButton(provisionButton, pressed);
-  }
-
-  bool isFactoryResetRequested() {
-    if (provisionButton.lastStableState && provisionButton.pressStartTime > 0) {
-      return (millis() - provisionButton.pressStartTime) >= FACTORY_RESET_HOLD_TIME;
-    }
-    return false;
-  }
-
-  void resetFactoryResetTimer() {
-    provisionButton.pressStartTime = 0;
-  }
-
-  // Continuous monitoring for factory reset (called from dedicated task)
-  void monitorFactoryReset() {
+  // Sole owner of provisionButton state, polled from the Core 0 task so the
+  // main loop never touches it concurrently. Detects a short press
+  // (re-provision request) and a 10s hold (factory reset).
+  void monitorProvisionButton() {
     bool reading = digitalRead(provisionButton.pin) == LOW;
     unsigned long now = millis();
 
@@ -174,9 +161,15 @@ public:
           Serial.println("[BTN] Provision button pressed - hold for 10s to factory reset");
         } else {
           // Button released
-          unsigned long holdTime = now - provisionButton.pressStartTime;
-          Serial.println("[BTN] Provision button released (held for " + String(holdTime) + "ms)");
-          provisionButton.pressStartTime = 0;
+          if (provisionButton.pressStartTime > 0) {
+            unsigned long holdTime = now - provisionButton.pressStartTime;
+            Serial.println("[BTN] Provision button released (held for " + String(holdTime) + "ms)");
+            // A short press (not a factory-reset hold) requests (re-)provisioning
+            if (holdTime < FACTORY_RESET_HOLD_TIME) {
+              provisionRequested = true;
+            }
+            provisionButton.pressStartTime = 0;
+          }
         }
       }
     }
@@ -213,9 +206,9 @@ void buttonMonitorTask(void* parameter) {
   Serial.println("[TASK] Button monitor started on core " + String(xPortGetCoreID()));
   
   while (true) {
-    // Monitor factory reset continuously
-    buttonManager.monitorFactoryReset();
-    
+    // Own and debounce the provision button (short press + factory-reset hold)
+    buttonManager.monitorProvisionButton();
+
     // Check every 10ms for responsive button detection
     vTaskDelay(10 / portTICK_PERIOD_MS);
   }
@@ -388,6 +381,13 @@ public:
   bool isAPTimeout() { return apMode && (millis() - apStartTime > AP_TIMEOUT); }
   bool canRetryConnection() { return millis() - lastConnectAttempt > WIFI_RETRY_DELAY; }
   int getRetryCount() { return connectRetries; }
+
+  // Start a fresh connection cycle (call when entering CONNECTING) so a new
+  // attempt — e.g. after re-provisioning — isn't blocked by old failures.
+  void resetRetries() {
+    connectRetries = 0;
+    lastConnectAttempt = 0;
+  }
 
   void update() {
     if (apMode) dnsServer.processNextRequest();
@@ -578,8 +578,8 @@ void handleStateInit() {
 
   configManager.init();
 
-  bool provisionPressed = false;
-  if (buttonManager.checkProvisionButton(provisionPressed) && provisionPressed) {
+  if (provisionRequested) {
+    provisionRequested = false;
     currentState = STATE_PROVISIONING;
     return;
   }
@@ -613,6 +613,8 @@ void handleStateConnecting() {
     previousState = currentState;
     statusLED.setPattern(2);
     if (wifiManager.isAPMode()) wifiManager.stopAccessPoint();
+    provisionRequested = false;  // discard presses made while provisioning
+    wifiManager.resetRetries();  // fresh attempts each time we (re)enter CONNECTING
   }
 
   checkFactoryReset();
@@ -656,9 +658,9 @@ void handleStateConnected() {
   if (!mqttManager.isConnected()) mqttManager.connect();
   mqttManager.update();
 
-  // Check provision button for re-provisioning
-  bool provisionPressed = false;
-  if (buttonManager.checkProvisionButton(provisionPressed) && provisionPressed) {
+  // Check provision button for re-provisioning (flag set by the Core 0 task)
+  if (provisionRequested) {
+    provisionRequested = false;
     Serial.println("[STATE] Manual re-provisioning");
     currentState = STATE_PROVISIONING;
     return;
@@ -707,6 +709,10 @@ void setup() {
   statusLED.init();
   buttonManager.init();
 
+  // Glass LED: pulses for 3s whenever a glass is placed or removed
+  pinMode(LED_GLASS_PIN, OUTPUT);
+  digitalWrite(LED_GLASS_PIN, LOW);
+
   // Create button monitoring task on Core 0 with high priority
   xTaskCreatePinnedToCore(
     buttonMonitorTask,    // Task function
@@ -723,6 +729,23 @@ void setup() {
 
 void loop() {
   statusLED.update();
+
+  // Glass LED: pulse on for 3s on every glass change (placed or removed),
+  // then off. Non-blocking (millis-based) and independent of WiFi/MQTT.
+  static bool glassLast = (digitalRead(BUTTON_GLASS_PIN) == LOW);
+  static unsigned long glassLedStart = 0;
+  static bool glassLedOn = false;
+  bool glassNow = (digitalRead(BUTTON_GLASS_PIN) == LOW);
+  if (glassNow != glassLast) {
+    glassLast = glassNow;
+    glassLedOn = true;
+    glassLedStart = millis();
+    digitalWrite(LED_GLASS_PIN, HIGH);
+  }
+  if (glassLedOn && (millis() - glassLedStart >= 3000)) {
+    glassLedOn = false;
+    digitalWrite(LED_GLASS_PIN, LOW);
+  }
 
   switch (currentState) {
     case STATE_INIT:
