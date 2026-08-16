@@ -8,6 +8,22 @@
 //
 // Build: set `src_dir = zinzino_endpoint` in platformio.ini, then
 //        pio run / pio run --target upload / pio device monitor
+//
+// v1.0.2 fixes vs v1.0.1:
+//  - Button initial state is now synced to the real pin reading at init()
+//    instead of being hardcoded to `true`, so the very first glass placement
+//    is no longer swallowed (previously the first real event was lost and a
+//    spurious opposite event could be reported instead).
+//  - The blocking HTTPS POST no longer runs on the main loop. Glass/API
+//    events are pushed onto a FreeRTOS queue and sent from a dedicated task,
+//    so the state machine and the glass-LED pulse never stall for up to
+//    API_TIMEOUT_MS while waiting on the network. (Note: ESP32-C3 is a
+//    single-core chip — pinning tasks to "core 0" only affects FreeRTOS
+//    scheduling/priority, not real parallelism, so decoupling the blocking
+//    call from loop() is what actually matters here.)
+//  - deviceId now uses the full 6-byte efuse MAC (12 hex chars) instead of
+//    truncating it to the low 32 bits, removing the unnecessary collision
+//    risk.
 // ============================================================================
 
 #include <WiFi.h>
@@ -41,6 +57,9 @@
 
 #define DNS_PORT 53
 
+#define API_QUEUE_LENGTH 10
+#define API_TASK_STACK_SIZE 8192  // HTTPClient + TLS needs a generous stack
+
 // ============================================================================
 // GLOBAL OBJECTS
 // ============================================================================
@@ -52,8 +71,10 @@ DNSServer dnsServer;
 String deviceId;
 String apSSID;
 
-// FreeRTOS Task Handle
+// FreeRTOS Task Handles
 TaskHandle_t buttonTaskHandle = NULL;
+TaskHandle_t apiTaskHandle = NULL;
+QueueHandle_t apiQueue = NULL;
 
 enum SystemState {
   STATE_INIT,
@@ -71,6 +92,12 @@ SystemState previousState = STATE_INIT;
 // (Core 0) / single-reader (Core 1), which keeps them safe without a lock.
 volatile bool factoryResetRequested = false;
 volatile bool provisionRequested = false;
+
+// Payload queued for the API sender task.
+struct ApiRequest {
+  bool glassPresent;
+  unsigned long timestamp;
+};
 
 // ============================================================================
 // BUTTON MANAGER
@@ -135,6 +162,16 @@ public:
     instance = this;
     pinMode(glassDetector.pin, INPUT_PULLUP);
     pinMode(provisionButton.pin, INPUT_PULLUP);
+
+    // Sync initial state to the real pin reading instead of the hardcoded
+    // `true` default, otherwise the very first real transition on either
+    // pin gets swallowed (and for the glass pin, a spurious opposite event
+    // could be reported the first time it actually changes).
+    glassDetector.currentState = glassDetector.lastStableState =
+        (digitalRead(glassDetector.pin) == LOW);
+    provisionButton.currentState = provisionButton.lastStableState =
+        (digitalRead(provisionButton.pin) == LOW);
+
     attachInterrupt(digitalPinToInterrupt(glassDetector.pin), glassISR, CHANGE);
     Serial.println("[BTN] Initialized");
   }
@@ -395,6 +432,10 @@ WiFiManager wifiManager;
 
 // ============================================================================
 // API CLIENT  (POSTs glass status to the HTTP endpoint)
+//
+// sendGlassStatus() is now only ever called from apiSenderTask, never from
+// the main loop, so its blocking network I/O can't stall the state machine
+// or the glass LED pulse.
 // ============================================================================
 
 class ApiClient {
@@ -406,14 +447,13 @@ public:
   ApiClient() : lastGlassState(false), lastStateValid(false) {}
 
   // POST {"glass":"ON|OFF","timestamp":<ms>,"device_id":"..."} to API_ENDPOINT.
-  // Blocking (up to API_TIMEOUT_MS) — runs on the main loop / Core 1; button
-  // detection on Core 0 keeps working during the request.
-  void sendGlassStatus(bool glassPresent) {
+  // Blocking (up to API_TIMEOUT_MS) — runs on the dedicated API sender task.
+  void sendGlassStatus(bool glassPresent, unsigned long timestamp) {
     if (WiFi.status() != WL_CONNECTED) return;
 
     StaticJsonDocument<128> doc;
     doc["glass"] = glassPresent ? "ON" : "OFF";
-    doc["timestamp"] = millis();
+    doc["timestamp"] = timestamp;
     doc["device_id"] = deviceId;
 
     char payload[128];
@@ -450,6 +490,28 @@ public:
 };
 
 ApiClient apiClient;
+
+// Queue a glass-status POST instead of sending it inline. Safe to call from
+// the main loop (Core 1 / loop task) at any time.
+void queueGlassStatus(bool glassPresent) {
+  ApiRequest req{ glassPresent, millis() };
+  if (apiQueue == NULL || xQueueSend(apiQueue, &req, 0) != pdTRUE) {
+    Serial.println("[API] Queue full or not ready, dropping event");
+  }
+}
+
+// Dedicated task that owns all outbound HTTP calls. Runs at low priority so
+// it never starves the button/state-machine tasks; it simply blocks on the
+// queue until there's something to send.
+void apiSenderTask(void* parameter) {
+  Serial.println("[TASK] API sender started on core " + String(xPortGetCoreID()));
+  ApiRequest req;
+  while (true) {
+    if (xQueueReceive(apiQueue, &req, portMAX_DELAY) == pdTRUE) {
+      apiClient.sendGlassStatus(req.glassPresent, req.timestamp);
+    }
+  }
+}
 
 // ============================================================================
 // WEB SERVER SETUP  (WiFi-only provisioning)
@@ -607,7 +669,7 @@ void handleStateConnected() {
     previousState = currentState;
     statusLED.setPattern(3);
     // Send the current glass state once so the server has an initial value.
-    apiClient.sendGlassStatus(digitalRead(BUTTON_GLASS_PIN) == LOW);
+    queueGlassStatus(digitalRead(BUTTON_GLASS_PIN) == LOW);
   }
 
   checkFactoryReset();
@@ -626,11 +688,11 @@ void handleStateConnected() {
     return;
   }
 
-  // Monitor glass status and POST it to the endpoint on change
+  // Monitor glass status and queue it for the API sender task on change
   bool glassPresent = false;
   if (buttonManager.checkGlassStatus(glassPresent)) {
     Serial.println("[GLASS] Status: " + String(glassPresent ? "ON" : "OFF"));
-    apiClient.sendGlassStatus(glassPresent);
+    queueGlassStatus(glassPresent);
   }
 }
 
@@ -656,11 +718,16 @@ void setup() {
   delay(2000);
 
   Serial.println("\n\n=================================");
-  Serial.println("Zinzino Smart Coaster (HTTP) v1.0.1");
+  Serial.println("Zinzino Smart Coaster (HTTP) v1.0.2");
   Serial.println("=================================\n");
 
-  deviceId = String((uint32_t)ESP.getEfuseMac(), HEX);
-  deviceId.toUpperCase();
+  // Use the full 6-byte efuse MAC (12 hex chars) instead of truncating to
+  // the low 32 bits, to avoid unnecessary device_id collisions.
+  uint64_t mac = ESP.getEfuseMac();
+  char idBuf[13];
+  snprintf(idBuf, sizeof(idBuf), "%04X%08X",
+           (uint16_t)(mac >> 32), (uint32_t)mac);
+  deviceId = String(idBuf);
   apSSID = "Zinzino_" + deviceId;
 
   Serial.println("Device ID: " + deviceId);
@@ -673,6 +740,20 @@ void setup() {
   // Glass LED: pulses for 3s whenever a glass is placed or removed
   pinMode(LED_GLASS_PIN, OUTPUT);
   digitalWrite(LED_GLASS_PIN, LOW);
+
+  // Queue + task for outbound API calls, decoupled from the main loop so a
+  // slow/blocking POST never stalls the state machine or the glass LED.
+  apiQueue = xQueueCreate(API_QUEUE_LENGTH, sizeof(ApiRequest));
+
+  xTaskCreatePinnedToCore(
+    apiSenderTask,
+    "ApiSender",
+    API_TASK_STACK_SIZE,
+    NULL,
+    1,                     // Priority (low — never starves button handling)
+    &apiTaskHandle,
+    0
+  );
 
   // Create button monitoring task on Core 0 with high priority
   xTaskCreatePinnedToCore(
