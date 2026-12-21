@@ -1,0 +1,1281 @@
+[
+ {
+  "command": "open_project",
+  "params": {
+   "filename": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_pro"
+  }
+ },
+ {
+  "command": "batch_add_components",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "components": [
+    {
+     "reference": "J2",
+     "symbol": "protoflow:USB-TYPE-C-019",
+     "value": "USB-C 16P HX",
+     "footprint": "protoflow:TYPE-C-SMD_HX-TYPE-C-16PIN",
+     "position": {
+      "x": 40,
+      "y": 60
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R6",
+     "symbol": "Device:R",
+     "value": "5.1k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 80,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R7",
+     "symbol": "Device:R",
+     "value": "5.1k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 95,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "D2",
+     "symbol": "protoflow:RLSD52A051V_C14395",
+     "value": "TVS 5V SOD-523",
+     "footprint": "protoflow:SOD-523F_L1.2-W0.8-LS1.7-RD",
+     "position": {
+      "x": 80,
+      "y": 75
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "U2",
+     "symbol": "Power_Protection:USBLC6-2SC6",
+     "value": "USBLC6-2SC6",
+     "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+     "position": {
+      "x": 100,
+      "y": 75
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG01",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 40,
+      "y": 20
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG02",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 55,
+      "y": 20
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "U3",
+     "symbol": "protoflow:BQ24074RGTR",
+     "value": "BQ24074",
+     "footprint": "protoflow:QFN-16_L3.0-W3.0-P0.50-TL-EP1.7",
+     "position": {
+      "x": 170,
+      "y": 60
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C4",
+     "symbol": "Device:C",
+     "value": "1uF",
+     "footprint": "Capacitor_SMD:C_0603_1608Metric",
+     "position": {
+      "x": 130,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R8",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 130,
+      "y": 60
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R9",
+     "symbol": "Device:R",
+     "value": "1.8k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 130,
+      "y": 80
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R10",
+     "symbol": "Device:R",
+     "value": "1.5k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 145,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R11",
+     "symbol": "Device:R",
+     "value": "47k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 145,
+      "y": 100
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R12",
+     "symbol": "Device:R",
+     "value": "100k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 210,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R13",
+     "symbol": "Device:R",
+     "value": "100k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 210,
+      "y": 60
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R14",
+     "symbol": "Device:R",
+     "value": "100k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 210,
+      "y": 80
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C5",
+     "symbol": "Device:C",
+     "value": "10uF",
+     "footprint": "Capacitor_SMD:C_0805_2012Metric",
+     "position": {
+      "x": 225,
+      "y": 100
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C6",
+     "symbol": "Device:C",
+     "value": "4.7uF",
+     "footprint": "Capacitor_SMD:C_0603_1608Metric",
+     "position": {
+      "x": 145,
+      "y": 120
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG03",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 225,
+      "y": 20
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG04",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 240,
+      "y": 20
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "J3",
+     "symbol": "protoflow:B2B-PH-K-S",
+     "value": "BATTERY JST-PH",
+     "footprint": "protoflow:CONN-TH_B2B-PH-K-S",
+     "position": {
+      "x": 30,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "U4",
+     "symbol": "protoflow:BQ29700DSER",
+     "value": "BQ29700",
+     "footprint": "protoflow:WSON-6_L1.5-W1.5-P0.50-TL",
+     "position": {
+      "x": 80,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R15",
+     "symbol": "Device:R",
+     "value": "330R",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 55,
+      "y": 175
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C7",
+     "symbol": "Device:C",
+     "value": "100nF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 55,
+      "y": 225
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R16",
+     "symbol": "Device:R",
+     "value": "2.2k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 110,
+      "y": 225
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "Q1",
+     "symbol": "protoflow:YJQ3622A-F1-1100HF",
+     "value": "YJQ3622A dual N-FET",
+     "footprint": "protoflow:DFN-8_L3.3-W3.3-P0.65-BL_PED30D12M",
+     "position": {
+      "x": 130,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R19",
+     "symbol": "Device:R",
+     "value": "470k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 30,
+      "y": 250
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R20",
+     "symbol": "Device:R",
+     "value": "470k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 50,
+      "y": 250
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C8",
+     "symbol": "Device:C",
+     "value": "100nF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 70,
+      "y": 250
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "U5",
+     "symbol": "protoflow:TPS63031DSKR",
+     "value": "TPS63031 3.3V",
+     "footprint": "protoflow:SON-10_L2.5-W2.5-P0.50-TL-EP",
+     "position": {
+      "x": 180,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "L1",
+     "symbol": "protoflow:MLP2016S1R5MT0S1",
+     "value": "1.5uH",
+     "footprint": "protoflow:L0805",
+     "position": {
+      "x": 180,
+      "y": 170
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C9",
+     "symbol": "Device:C",
+     "value": "10uF",
+     "footprint": "Capacitor_SMD:C_0805_2012Metric",
+     "position": {
+      "x": 150,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C10",
+     "symbol": "Device:C",
+     "value": "10uF",
+     "footprint": "Capacitor_SMD:C_0805_2012Metric",
+     "position": {
+      "x": 215,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C11",
+     "symbol": "Device:C",
+     "value": "10uF",
+     "footprint": "Capacitor_SMD:C_0805_2012Metric",
+     "position": {
+      "x": 230,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "SW3",
+     "symbol": "protoflow:SSSS811101",
+     "value": "POWER SSSS811101",
+     "footprint": "protoflow:SW-SMD_SSSS811101",
+     "position": {
+      "x": 150,
+      "y": 260
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R21",
+     "symbol": "Device:R",
+     "value": "100k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 180,
+      "y": 260
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG05",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 250,
+      "y": 170
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "U1",
+     "symbol": "protoflow:ESP32-C3-MINI-1-N4",
+     "value": "ESP32-C3-MINI-1-N4",
+     "footprint": "protoflow:WIFIM-SMD_ESP32-C3-MINI-1",
+     "position": {
+      "x": 330,
+      "y": 110
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C1",
+     "symbol": "Device:C",
+     "value": "10uF",
+     "footprint": "Capacitor_SMD:C_0603_1608Metric",
+     "position": {
+      "x": 290,
+      "y": 30
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C2",
+     "symbol": "Device:C",
+     "value": "100nF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 305,
+      "y": 30
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R1",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 290,
+      "y": 50
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C3",
+     "symbol": "Device:C",
+     "value": "1uF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 290,
+      "y": 70
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "SW1",
+     "symbol": "Switch:SW_Push",
+     "value": "RESET",
+     "footprint": "Button_Switch_SMD:SW_SPST_PTS810",
+     "position": {
+      "x": 270,
+      "y": 90
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R2",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 290,
+      "y": 110
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "SW2",
+     "symbol": "Switch:SW_Push",
+     "value": "BOOT",
+     "footprint": "Button_Switch_SMD:SW_SPST_PTS810",
+     "position": {
+      "x": 270,
+      "y": 130
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R3",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 290,
+      "y": 150
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R4",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 290,
+      "y": 170
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R5",
+     "symbol": "Device:R",
+     "value": "470R",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 385,
+      "y": 40
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "D1",
+     "symbol": "protoflow:BL-HUF36D-AV-TRB",
+     "value": "LED red 0603",
+     "footprint": "protoflow:LED0603-RD_RED",
+     "position": {
+      "x": 385,
+      "y": 60
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "J1",
+     "symbol": "protoflow:B4B-PH-K-S",
+     "value": "UART JST-PH",
+     "footprint": "protoflow:CONN-TH_B4B-PH-K-S",
+     "position": {
+      "x": 385,
+      "y": 100
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "TP1",
+     "symbol": "Connector:TestPoint",
+     "value": "IO0",
+     "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+     "position": {
+      "x": 385,
+      "y": 130
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "#FLG06",
+     "symbol": "power:PWR_FLAG",
+     "value": "PWR_FLAG",
+     "footprint": "",
+     "position": {
+      "x": 270,
+      "y": 20
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "SW4",
+     "symbol": "Switch:SW_SPDT",
+     "value": "GLASS microswitch",
+     "footprint": "protoflow:SW_Microswitch_D2F",
+     "position": {
+      "x": 290,
+      "y": 220
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "J4",
+     "symbol": "protoflow:B2B-PH-K-S",
+     "value": "GLASS SW ALT JST-PH",
+     "footprint": "protoflow:CONN-TH_B2B-PH-K-S",
+     "position": {
+      "x": 290,
+      "y": 250
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R22",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 320,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C12",
+     "symbol": "Device:C",
+     "value": "100nF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 320,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "SW5",
+     "symbol": "Switch:SW_Push",
+     "value": "PROVISION",
+     "footprint": "Button_Switch_THT:SW_Tactile_SKHH_Angled",
+     "position": {
+      "x": 350,
+      "y": 220
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R23",
+     "symbol": "Device:R",
+     "value": "10k",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 375,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "C13",
+     "symbol": "Device:C",
+     "value": "100nF",
+     "footprint": "Capacitor_SMD:C_0402_1005Metric",
+     "position": {
+      "x": 375,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "R24",
+     "symbol": "Device:R",
+     "value": "220R",
+     "footprint": "Resistor_SMD:R_0402_1005Metric",
+     "position": {
+      "x": 400,
+      "y": 200
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "D3",
+     "symbol": "Device:LED",
+     "value": "LED red 3mm",
+     "footprint": "LED_THT:LED_D3.0mm_Horizontal_O1.27mm_Z2.0mm",
+     "position": {
+      "x": 400,
+      "y": 230
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "H1",
+     "symbol": "Mechanical:MountingHole",
+     "value": "M2",
+     "footprint": "MountingHole:MountingHole_2.2mm_M2",
+     "position": {
+      "x": 30,
+      "y": 280
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "H2",
+     "symbol": "Mechanical:MountingHole",
+     "value": "M2",
+     "footprint": "MountingHole:MountingHole_2.2mm_M2",
+     "position": {
+      "x": 45,
+      "y": 280
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "H3",
+     "symbol": "Mechanical:MountingHole",
+     "value": "M2",
+     "footprint": "MountingHole:MountingHole_2.2mm_M2",
+     "position": {
+      "x": 60,
+      "y": 280
+     },
+     "rotation": 0
+    },
+    {
+     "reference": "H4",
+     "symbol": "Mechanical:MountingHole",
+     "value": "M2",
+     "footprint": "MountingHole:MountingHole_2.2mm_M2",
+     "position": {
+      "x": 75,
+      "y": 280
+     },
+     "rotation": 0
+    }
+   ]
+  },
+  "label": "65 parts"
+ },
+ {
+  "command": "batch_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "connections": {
+    "J2": {
+     "A1": "GND",
+     "A12": "GND",
+     "1": "GND",
+     "A4": "VBUS",
+     "A9": "VBUS",
+     "A5": "CC1",
+     "B5": "CC2",
+     "A6": "USB_DP",
+     "B6": "USB_DP",
+     "A7": "USB_DN",
+     "B7": "USB_DN"
+    },
+    "R6": {
+     "1": "CC1",
+     "2": "GND"
+    },
+    "R7": {
+     "1": "CC2",
+     "2": "GND"
+    },
+    "D2": {
+     "1": "VBUS",
+     "2": "GND"
+    },
+    "U2": {
+     "1": "USB_DN",
+     "2": "GND",
+     "3": "USB_DP",
+     "4": "USB_DP",
+     "5": "VBUS",
+     "6": "USB_DN"
+    },
+    "#FLG01": {
+     "1": "VBUS"
+    },
+    "#FLG02": {
+     "1": "GND"
+    },
+    "U3": {
+     "1": "TS",
+     "2": "BAT+",
+     "3": "BAT+",
+     "4": "GND",
+     "5": "EN2",
+     "6": "GND",
+     "7": "nPGOOD",
+     "8": "GND",
+     "9": "nCHG",
+     "10": "VSYS",
+     "11": "VSYS",
+     "12": "ILIM",
+     "13": "VBUS",
+     "14": "TMR",
+     "16": "ISET",
+     "17": "GND"
+    },
+    "C4": {
+     "1": "VBUS",
+     "2": "GND"
+    },
+    "R8": {
+     "1": "TS",
+     "2": "GND"
+    },
+    "R9": {
+     "1": "ISET",
+     "2": "GND"
+    },
+    "R10": {
+     "1": "ILIM",
+     "2": "GND"
+    },
+    "R11": {
+     "1": "TMR",
+     "2": "GND"
+    },
+    "R12": {
+     "1": "VBUS",
+     "2": "EN2"
+    },
+    "R13": {
+     "1": "+3V3",
+     "2": "nCHG"
+    },
+    "R14": {
+     "1": "+3V3",
+     "2": "nPGOOD"
+    },
+    "C5": {
+     "1": "VSYS",
+     "2": "GND"
+    },
+    "C6": {
+     "1": "BAT+",
+     "2": "GND"
+    },
+    "#FLG03": {
+     "1": "VSYS"
+    },
+    "#FLG04": {
+     "1": "BAT+"
+    },
+    "J3": {
+     "1": "BAT+",
+     "2": "CELL-"
+    },
+    "U4": {
+     "2": "COUT",
+     "3": "DOUT",
+     "4": "CELL-",
+     "5": "PROT_BAT",
+     "6": "PROT_VM"
+    },
+    "R15": {
+     "1": "BAT+",
+     "2": "PROT_BAT"
+    },
+    "C7": {
+     "1": "PROT_BAT",
+     "2": "CELL-"
+    },
+    "R16": {
+     "1": "PROT_VM",
+     "2": "GND"
+    },
+    "Q1": {
+     "1": "CELL-",
+     "2": "DOUT",
+     "3": "GND",
+     "4": "COUT",
+     "5": "FET_MID",
+     "6": "FET_MID",
+     "7": "FET_MID",
+     "8": "FET_MID"
+    },
+    "R19": {
+     "1": "BAT+",
+     "2": "VBAT_SENSE"
+    },
+    "R20": {
+     "1": "VBAT_SENSE",
+     "2": "GND"
+    },
+    "C8": {
+     "1": "VBAT_SENSE",
+     "2": "GND"
+    },
+    "U5": {
+     "1": "+3V3",
+     "2": "L2",
+     "3": "GND",
+     "4": "L1",
+     "5": "VSYS",
+     "6": "REG_EN",
+     "7": "GND",
+     "8": "VSYS",
+     "9": "GND",
+     "10": "+3V3",
+     "11": "GND"
+    },
+    "L1": {
+     "1": "L1",
+     "2": "L2"
+    },
+    "C9": {
+     "1": "VSYS",
+     "2": "GND"
+    },
+    "C10": {
+     "1": "+3V3",
+     "2": "GND"
+    },
+    "C11": {
+     "1": "+3V3",
+     "2": "GND"
+    },
+    "SW3": {
+     "1": "VSYS",
+     "2": "REG_EN"
+    },
+    "R21": {
+     "1": "REG_EN",
+     "2": "GND"
+    },
+    "#FLG05": {
+     "1": "+3V3"
+    },
+    "U1": {
+     "1": "GND",
+     "2": "GND",
+     "3": "+3V3",
+     "5": "IO2",
+     "6": "VBAT_SENSE",
+     "8": "MCU_EN",
+     "11": "GND",
+     "12": "IO0",
+     "13": "STATUS_LED",
+     "14": "GND",
+     "16": "GLASS_LED",
+     "18": "GLASS_SW",
+     "19": "PROV_BTN",
+     "20": "nCHG",
+     "21": "nPGOOD",
+     "22": "IO8",
+     "23": "IO9",
+     "26": "USB_DN",
+     "27": "USB_DP",
+     "30": "RXD0",
+     "31": "TXD0",
+     "36": "GND",
+     "37": "GND",
+     "38": "GND",
+     "39": "GND",
+     "40": "GND",
+     "41": "GND",
+     "42": "GND",
+     "43": "GND",
+     "44": "GND",
+     "45": "GND",
+     "46": "GND",
+     "47": "GND",
+     "48": "GND",
+     "49": "GND",
+     "50": "GND",
+     "51": "GND",
+     "52": "GND",
+     "53": "GND"
+    },
+    "C1": {
+     "1": "+3V3",
+     "2": "GND"
+    },
+    "C2": {
+     "1": "+3V3",
+     "2": "GND"
+    },
+    "R1": {
+     "1": "+3V3",
+     "2": "MCU_EN"
+    },
+    "C3": {
+     "1": "MCU_EN",
+     "2": "GND"
+    },
+    "SW1": {
+     "1": "MCU_EN",
+     "2": "GND"
+    },
+    "R2": {
+     "1": "+3V3",
+     "2": "IO9"
+    },
+    "SW2": {
+     "1": "IO9",
+     "2": "GND"
+    },
+    "R3": {
+     "1": "+3V3",
+     "2": "IO8"
+    },
+    "R4": {
+     "1": "+3V3",
+     "2": "IO2"
+    },
+    "R5": {
+     "1": "STATUS_LED",
+     "2": "LED1_A"
+    },
+    "D1": {
+     "2": "LED1_A",
+     "1": "GND"
+    },
+    "J1": {
+     "1": "GND",
+     "2": "+3V3",
+     "3": "TXD0",
+     "4": "RXD0"
+    },
+    "TP1": {
+     "1": "IO0"
+    },
+    "#FLG06": {
+     "1": "CELL-"
+    },
+    "SW4": {
+     "1": "GLASS_SW",
+     "2": "GLASS_SW",
+     "3": "GND"
+    },
+    "J4": {
+     "1": "GLASS_SW",
+     "2": "GND"
+    },
+    "R22": {
+     "1": "+3V3",
+     "2": "GLASS_SW"
+    },
+    "C12": {
+     "1": "GLASS_SW",
+     "2": "GND"
+    },
+    "SW5": {
+     "1": "PROV_BTN",
+     "2": "GND"
+    },
+    "R23": {
+     "1": "+3V3",
+     "2": "PROV_BTN"
+    },
+    "C13": {
+     "1": "PROV_BTN",
+     "2": "GND"
+    },
+    "R24": {
+     "1": "GLASS_LED",
+     "2": "LED2_A"
+    },
+    "D3": {
+     "2": "LED2_A",
+     "1": "GND"
+    }
+   },
+   "labelType": "label"
+  },
+  "label": "200 pins"
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "J2",
+   "pinNumber": "A8"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "J2",
+   "pinNumber": "B8"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U3",
+   "pinNumber": "15"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U4",
+   "pinNumber": "1"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "SW3",
+   "pinNumber": "3"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "SW3",
+   "pinNumber": "4"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "SW3",
+   "pinNumber": "5"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "SW3",
+   "pinNumber": "6"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "SW3",
+   "pinNumber": "7"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "4"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "7"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "9"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "10"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "15"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "17"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "24"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "25"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "28"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "29"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "32"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "33"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "34"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "add_no_connect",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch",
+   "componentRef": "U1",
+   "pinNumber": "35"
+  },
+  "allow_fail": true
+ },
+ {
+  "command": "list_schematic_components",
+  "params": {
+   "schematicPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_sch"
+  }
+ },
+ {
+  "command": "save_project",
+  "params": {}
+ }
+]

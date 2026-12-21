@@ -1,0 +1,17 @@
+*-backups/
+*_best.ses
+*.dsn
+fp-info-cache
+# hardware/kicad/fab/ is committed on purpose (fabrication outputs)
+*.kicad_prl
+.mcp-backups/
+*.out.json
+.pio/
+__pycache__/
+*.ses
+.venv/
+# KiCad local history and lock files
+.history/
+~*.lck
+# machine-specific MCP config (absolute local paths)
+.mcp.json

@@ -25,64 +25,44 @@ Production-ready IoT firmware for ESP32-C3 that detects glass placement and repo
 
 ## 🔧 Hardware Requirements
 
+> **Build & assembly guide (Turkish), STL files and wiring drawing:** [`final/README.md`](final/README.md).
+> The coaster is built from off-the-shelf modules (no custom PCB); the archived PCB design is in `hardware/arsiv_pcb_final/`.
+
 ### Components
 - **ESP32-C3 Super Mini** (primary microcontroller)
-- **TP4056 Type-C Li-Ion/LiPo Charger Module** (1S, 3.7V charging)
+- **TP4056 Type-C Li-Ion/LiPo Charger Module with protection** (B+/B−, OUT+/OUT− pads)
 - **PX603450 LiPo Battery** (3.7V, 1000mAh)
-- **IC162 Mini Microswitch** (glass ON/OFF detection) - Connected to GPIO 4
-- **4-Pin Push Button** (6×6×5 mm, WiFi provisioning/factory reset) - Connected to GPIO 5
-- **IC-192B "Çıt Çıt" Switch** (main system power ON/OFF)
-- **External Status LED** - Connected to GPIO 8
-- **Glass Indicator LED** (pulses for 3s on each glass placement/removal) - Connected to GPIO 10
+- **IC162 Mini Lever Microswitch** (glass ON/OFF detection, pressed by the plate) - GPIO 4
+- **4-Pin Push Button** (6×6×5 mm, WiFi provisioning/factory reset) - GPIO 5
+- **IC-192B "Çıt Çıt" Latching Switch** (main power ON/OFF)
+- **5 mm red LED + 220Ω** (pulses for 3s on each glass placement/removal) - GPIO 10 — the only external LED
+- **Status LED**: the SuperMini's onboard LED on GPIO 8 (inside the box)
+- 4 × soft compression springs (OD 6–7 mm, ID ≥ 5.2 mm, free length 19–20 mm) under the plate
 
 ### Wiring Diagram
+![Wiring](final/gorseller/baglanti_semasi.png)
+
 ```
-Battery Power System
-┌──────────────────────────────────────────────┐
-│                                              │
-│  PX603450 LiPo       TP4056 Charger          │
-│  3.7V 1000mAh        ┌─────────────┐         │
-│      ┌───┐           │   USB-C     │         │
-│      │ + │───────────│ IN+    OUT+ │─────┐   │
-│      │   │           │             │     │   │
-│      │ - │───────────│ IN-    OUT- │───┐ │   │
-│      └───┘           └─────────────┘   │ │   │
-│                                        │ │   │
-│                      IC-192B Switch    │ │   │
-│                      ┌────────┐        │ │   │
-│                      │   O────┼────────┘ │   │
-│                      └────────┘          │   │
-│                           │              │   │
-│                           ↓              ↓   │
-│           ESP32-C3 Super Mini                │
-│           ┌─────────────────┐                │
-│           │                 │                │
-│           │  5V      ●──────┼────────────────┘
-│           │  GND     ●──────┼────────────────┐
-│           │                 │                │
-│           │  GPIO 4  ●──────┼──── IC162 Microswitch (Glass) ──── GND
-│           │                 │
-│           │  GPIO 5  ●──────┼──── Push Button (Provisioning) ──── GND
-│           │                 │
-│           │  GPIO 8  ●──────┼──── Status LED ──[220Ω]──── GND
-│           │                 │
-│           │  GPIO 10 ●──────┼──── Glass LED ──[220Ω]──── GND
-│           │                 │
-│           └─────────────────┘
-│                                              │
-└──────────────────────────────────────────────┘
+LiPo +  ── TP4056 B+                  TP4056 OUT+ ── IC-192B switch ── ESP32-C3 5V
+LiPo −  ── TP4056 B−                  TP4056 OUT− ── ESP32-C3 G   (all grounds come from OUT−, never B−)
+
+ESP32-C3 GPIO 4  ── microswitch NO      microswitch COM ── GND
+ESP32-C3 GPIO 5  ── push button         push button     ── GND
+ESP32-C3 GPIO 10 ── 220Ω ── LED anode   LED cathode     ── GND
 ```
 
 ### Pin Assignment Summary
 
 | Component | GPIO | Function | Connection |
 |-----------|------|----------|------------|
-| IC162 Microswitch | GPIO 4 | Glass detection | One side to GPIO 4, other to GND |
+| IC162 Microswitch | GPIO 4 | Glass detection | NO to GPIO 4, COM to GND |
 | Push Button | GPIO 5 | Provisioning/Factory Reset | One side to GPIO 5, other to GND |
-| Status LED | GPIO 8 | System status indicator | Anode to GPIO 8, cathode to GND via 220Ω resistor |
-| Glass LED | GPIO 10 | Glass-change indicator (3s pulse) | Anode to GPIO 10, cathode to GND via 220Ω resistor |
+| Onboard LED | GPIO 8 | System status indicator | On the SuperMini board |
+| Glass LED | GPIO 10 | Glass-change indicator (3s pulse) | Anode to GPIO 10 via 220Ω, cathode to GND |
 
-**Note**: Both microswitch and push button use internal pull-up resistors. Active-low configuration (pressed = LOW). Both LEDs are active-high (GPIO HIGH = lit).
+**Note**: Both microswitch and push button use internal pull-up resistors. Active-low configuration (pressed = LOW). The glass LED is active-high (GPIO HIGH = lit).
+
+⚠️ **Never plug USB into the ESP32-C3 while the power switch is ON.** The SuperMini has no diode between USB 5V and its 5V pin, so USB would feed the battery directly. Switch OFF, then flash.
 
 ---
 
@@ -213,11 +193,11 @@ For the HTTP variant, set your API URL at the top of `zinzino_endpoint.ino`:
 ### Step 1: Hardware Assembly
 
 1. **Connect battery to TP4056**: Red (+) to B+, Black (-) to B-
-2. **Wire TP4056 output to IC-192B switch**: OUT+ through switch to ESP32-C3 5V
-3. **Connect microswitch to GPIO 4 and GND**
-4. **Connect push button to GPIO 5 and GND**
-5. **Connect status LED to GPIO 8** via 220Ω resistor to GND
-6. **Connect glass LED to GPIO 10** via 220Ω resistor to GND
+2. **Wire TP4056 output through the IC-192B switch**: OUT+ → switch → ESP32-C3 5V; OUT− → ESP32-C3 G
+3. **Connect microswitch**: NO to GPIO 4, COM to GND
+4. **Connect push button** to GPIO 5 and GND
+5. **Connect glass LED to GPIO 10** via 220Ω resistor, cathode to GND
+6. **Fit everything into the printed enclosure** following [`final/README.md`](final/README.md)
 7. **Charge battery**: Connect USB-C cable, wait for blue LED (full charge)
 
 ### Step 2: Clone and Open Project

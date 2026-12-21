@@ -1,0 +1,4 @@
+[
+ {"command": "open_project", "params": {"filename": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_pro"}},
+ {"command": "autoroute", "params": {"boardPath": "/home/aziz/life/Work/VCamp/Zinzino/zinzino-coaster/hardware/kicad/zinzino_coaster.kicad_pcb", "maxPasses": 40, "attempts": 2, "timeout": 2000, "keepArtifacts": false}}
+]

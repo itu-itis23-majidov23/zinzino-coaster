@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "protoflow")(type "KiCad")(uri "${KIPRJMOD}/lib/protoflow.pretty")(options "")(descr "ProtoFlow LCSC footprints"))
+)

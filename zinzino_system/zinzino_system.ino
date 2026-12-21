@@ -1,15 +1,39 @@
 // ============================================================================
-// Smart Coaster - Complete Production Firmware for ESP32-C3
-// Zinzino Project - zinzino_system.ino
+// Smart Coaster - HTTP Endpoint Firmware for ESP32-C3
+// Zinzino Project - zinzino_endpoint.ino
+//
+// Variant of zinzino_system.ino that POSTs glass status to an HTTP API
+// instead of publishing to an MQTT broker. WiFi provisioning, the state
+// machine, buttons and the glass LED are unchanged.
+//
+// Build: set `src_dir = zinzino_endpoint` in platformio.ini, then
+//        pio run / pio run --target upload / pio device monitor
+//
+// v1.0.2 fixes vs v1.0.1:
+//  - Button initial state is now synced to the real pin reading at init()
+//    instead of being hardcoded to `true`, so the very first glass placement
+//    is no longer swallowed (previously the first real event was lost and a
+//    spurious opposite event could be reported instead).
+//  - The blocking HTTPS POST no longer runs on the main loop. Glass/API
+//    events are pushed onto a FreeRTOS queue and sent from a dedicated task,
+//    so the state machine and the glass-LED pulse never stall for up to
+//    API_TIMEOUT_MS while waiting on the network. (Note: ESP32-C3 is a
+//    single-core chip — pinning tasks to "core 0" only affects FreeRTOS
+//    scheduling/priority, not real parallelism, so decoupling the blocking
+//    call from loop() is what actually matters here.)
+//  - deviceId now uses the full 6-byte efuse MAC (12 hex chars) instead of
+//    truncating it to the low 32 bits, removing the unnecessary collision
+//    risk.
 // ============================================================================
 
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
-#include <PubSubClient.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 
 // ============================================================================
 // CONFIGURATION
@@ -20,18 +44,60 @@
 #define LED_STATUS_PIN 8
 #define LED_GLASS_PIN 10  // External LED: pulses 3s on each glass change
 
+// Production endpoint — Zinzino backend deployed on Hetzner behind Caddy,
+// TLS terminated with a real Let's Encrypt certificate (see ISRG_ROOT_X1
+// below, pinned via setCACert() instead of setInsecure()).
+#define API_ENDPOINT "https://zinzino.vcamp.tech/device-events/glass"
+#define API_TIMEOUT_MS 5000
+
+// Let's Encrypt's root CA (ISRG Root X1), used to validate the server's
+// certificate chain. This is the same root for any Let's Encrypt-issued
+// cert, so it doesn't need to change if the leaf certificate is renewed —
+// only if the backend ever migrates off Let's Encrypt.
+static const char ISRG_ROOT_X1[] PROGMEM = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
+TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
+cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4
+WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu
+ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY
+MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc
+h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+
+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U
+A5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sW
+T8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyH
+B5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UC
+B5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUv
+KBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWn
+OlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTn
+jh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbw
+qHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CI
+rU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNV
+HRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkq
+hkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZL
+ubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ
+3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KK
+NFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5
+ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7Ur
+TkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdC
+jNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVc
+oyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq
+4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPA
+mRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57d
+emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
+-----END CERTIFICATE-----
+)EOF";
+
 #define DEBOUNCE_DELAY 50
 #define FACTORY_RESET_HOLD_TIME 10000
 #define AP_TIMEOUT 300000
 #define WIFI_CONNECT_TIMEOUT 10000
 #define WIFI_RETRY_DELAY 5000
 
-#define MQTT_PORT 1883
-#define MQTT_KEEPALIVE 60
-#define MQTT_RECONNECT_DELAY 5000
-#define MQTT_PUBLISH_COOLDOWN 100
-
 #define DNS_PORT 53
+
+#define API_QUEUE_LENGTH 10
+#define API_TASK_STACK_SIZE 8192  // HTTPClient + TLS needs a generous stack
 
 // ============================================================================
 // GLOBAL OBJECTS
@@ -40,14 +106,14 @@
 Preferences preferences;
 WebServer webServer(80);
 DNSServer dnsServer;
-WiFiClient wifiClient;
-PubSubClient mqttClient(wifiClient);
 
 String deviceId;
 String apSSID;
 
-// FreeRTOS Task Handle
+// FreeRTOS Task Handles
 TaskHandle_t buttonTaskHandle = NULL;
+TaskHandle_t apiTaskHandle = NULL;
+QueueHandle_t apiQueue = NULL;
 
 enum SystemState {
   STATE_INIT,
@@ -65,6 +131,12 @@ SystemState previousState = STATE_INIT;
 // (Core 0) / single-reader (Core 1), which keeps them safe without a lock.
 volatile bool factoryResetRequested = false;
 volatile bool provisionRequested = false;
+
+// Payload queued for the API sender task.
+struct ApiRequest {
+  bool glassPresent;
+  unsigned long timestamp;
+};
 
 // ============================================================================
 // BUTTON MANAGER
@@ -129,6 +201,16 @@ public:
     instance = this;
     pinMode(glassDetector.pin, INPUT_PULLUP);
     pinMode(provisionButton.pin, INPUT_PULLUP);
+
+    // Sync initial state to the real pin reading instead of the hardcoded
+    // `true` default, otherwise the very first real transition on either
+    // pin gets swallowed (and for the glass pin, a spurious opposite event
+    // could be reported the first time it actually changes).
+    glassDetector.currentState = glassDetector.lastStableState =
+        (digitalRead(glassDetector.pin) == LOW);
+    provisionButton.currentState = provisionButton.lastStableState =
+        (digitalRead(provisionButton.pin) == LOW);
+
     attachInterrupt(digitalPinToInterrupt(glassDetector.pin), glassISR, CHANGE);
     Serial.println("[BTN] Initialized");
   }
@@ -154,7 +236,7 @@ public:
     if ((now - provisionButton.lastDebounceTime) > provisionButton.debounceDelay) {
       if (provisionButton.currentState != provisionButton.lastStableState) {
         provisionButton.lastStableState = provisionButton.currentState;
-        
+
         if (provisionButton.lastStableState) {
           // Button pressed
           provisionButton.pressStartTime = now;
@@ -177,14 +259,14 @@ public:
     // Check if CURRENTLY held for factory reset duration
     if (provisionButton.lastStableState && provisionButton.pressStartTime > 0) {
       unsigned long holdTime = now - provisionButton.pressStartTime;
-      
+
       // Show progress every second
       static unsigned long lastProgressReport = 0;
       if (holdTime >= 1000 && (now - lastProgressReport) >= 1000) {
         Serial.println("[BTN] Holding... " + String(holdTime / 1000) + "s / 10s");
         lastProgressReport = now;
       }
-      
+
       // Trigger factory reset when threshold reached
       if (holdTime >= FACTORY_RESET_HOLD_TIME && !factoryResetRequested) {
         Serial.println("[BTN] *** FACTORY RESET TRIGGERED *** Hold time: " + String(holdTime) + "ms");
@@ -204,7 +286,7 @@ ButtonManager buttonManager;
 
 void buttonMonitorTask(void* parameter) {
   Serial.println("[TASK] Button monitor started on core " + String(xPortGetCoreID()));
-  
+
   while (true) {
     // Own and debounce the provision button (short press + factory-reset hold)
     buttonManager.monitorProvisionButton();
@@ -265,7 +347,7 @@ public:
 LEDIndicator statusLED(LED_STATUS_PIN);
 
 // ============================================================================
-// CONFIG MANAGER
+// CONFIG MANAGER  (WiFi only — the API endpoint is hardcoded above)
 // ============================================================================
 
 class ConfigManager {
@@ -274,8 +356,7 @@ private:
 
 public:
   struct Config {
-    String wifiSSID, wifiPassword, mqttBroker, mqttUser, mqttPassword;
-    uint16_t mqttPort;
+    String wifiSSID, wifiPassword;
     bool configured;
   } config;
 
@@ -283,10 +364,6 @@ public:
     preferences.begin(NAMESPACE, false);
     config.wifiSSID = preferences.getString("ssid", "");
     config.wifiPassword = preferences.getString("pass", "");
-    config.mqttBroker = preferences.getString("broker", "");
-    config.mqttPort = preferences.getUInt("port", MQTT_PORT);
-    config.mqttUser = preferences.getString("mqttUser", "");
-    config.mqttPassword = preferences.getString("mqttPass", "");
     config.configured = preferences.getBool("configured", false);
     Serial.println("[CFG] Loaded - SSID: " + config.wifiSSID);
   }
@@ -294,10 +371,6 @@ public:
   void save() {
     preferences.putString("ssid", config.wifiSSID);
     preferences.putString("pass", config.wifiPassword);
-    preferences.putString("broker", config.mqttBroker);
-    preferences.putUInt("port", config.mqttPort);
-    preferences.putString("mqttUser", config.mqttUser);
-    preferences.putString("mqttPass", config.mqttPassword);
     preferences.putBool("configured", true);
     Serial.println("[CFG] Saved");
   }
@@ -309,7 +382,7 @@ public:
   }
 
   bool isConfigured() {
-    return config.configured && config.wifiSSID.length() > 0 && config.mqttBroker.length() > 0;
+    return config.configured && config.wifiSSID.length() > 0;
   }
 };
 
@@ -355,7 +428,7 @@ public:
     while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT) {
       delay(100);
       statusLED.update();
-      
+
       // Check for factory reset even during WiFi connection
       if (factoryResetRequested) {
         Serial.println("[WIFI] Factory reset requested during connection");
@@ -397,95 +470,91 @@ public:
 WiFiManager wifiManager;
 
 // ============================================================================
-// MQTT MANAGER
+// API CLIENT  (POSTs glass status to the HTTP endpoint)
+//
+// sendGlassStatus() is now only ever called from apiSenderTask, never from
+// the main loop, so its blocking network I/O can't stall the state machine
+// or the glass LED pulse.
 // ============================================================================
 
-class MQTTManager {
+class ApiClient {
 private:
-  String statusTopic, commandTopic, onlineTopic;
   bool lastGlassState;
-  unsigned long lastPublish, lastReconnectAttempt;
+  bool lastStateValid;
 
 public:
-  MQTTManager() : lastGlassState(false), lastPublish(0), lastReconnectAttempt(0) {}
+  ApiClient() : lastGlassState(false), lastStateValid(false) {}
 
-  void init() {
-    statusTopic = "zinzino/" + deviceId + "/status";
-    commandTopic = "zinzino/" + deviceId + "/command";
-    onlineTopic = "zinzino/" + deviceId + "/online";
-    mqttClient.setServer(configManager.config.mqttBroker.c_str(), configManager.config.mqttPort);
-    mqttClient.setKeepAlive(MQTT_KEEPALIVE);
-    Serial.println("[MQTT] Init - Topic: " + statusTopic);
-  }
-
-  bool connect() {
-    if (mqttClient.connected()) return true;
-    if (millis() - lastReconnectAttempt < MQTT_RECONNECT_DELAY) return false;
-
-    lastReconnectAttempt = millis();
-    Serial.println("[MQTT] Connecting...");
-
-    String clientId = "Zinzino_" + deviceId;
-    String lwt = "{\"status\":\"offline\"}";
-
-    bool connected = (configManager.config.mqttUser.length() > 0)
-                         ? mqttClient.connect(clientId.c_str(),
-                                              configManager.config.mqttUser.c_str(),
-                                              configManager.config.mqttPassword.c_str(),
-                                              onlineTopic.c_str(), 1, true, lwt.c_str())
-                         : mqttClient.connect(clientId.c_str(), onlineTopic.c_str(), 1, true, lwt.c_str());
-
-    if (connected) {
-      Serial.println("[MQTT] Connected!");
-      publishOnlineStatus(true);
-      mqttClient.subscribe(commandTopic.c_str());
-    } else {
-      Serial.println("[MQTT] Failed, rc=" + String(mqttClient.state()));
-    }
-    return connected;
-  }
-
-  void publishGlassStatus(bool glassPresent) {
-    if (!mqttClient.connected()) return;
-
-    unsigned long now = millis();
-    if (glassPresent == lastGlassState && (now - lastPublish) < MQTT_PUBLISH_COOLDOWN) return;
+  // POST {"glass":"ON|OFF","timestamp":<ms>,"device_id":"..."} to API_ENDPOINT.
+  // Blocking (up to API_TIMEOUT_MS) — runs on the dedicated API sender task.
+  void sendGlassStatus(bool glassPresent, unsigned long timestamp) {
+    if (WiFi.status() != WL_CONNECTED) return;
 
     StaticJsonDocument<128> doc;
     doc["glass"] = glassPresent ? "ON" : "OFF";
-    doc["timestamp"] = now;
+    doc["timestamp"] = timestamp;
     doc["device_id"] = deviceId;
 
-    char buffer[128];
-    serializeJson(doc, buffer);
+    char payload[128];
+    serializeJson(doc, payload);
 
-    if (mqttClient.publish(statusTopic.c_str(), buffer, true)) {
-      lastGlassState = glassPresent;
-      lastPublish = now;
-      Serial.println("[MQTT] Published: " + String(buffer));
+    // Validate the server's certificate chain against Let's Encrypt's root CA
+    // instead of skipping validation (setInsecure()) — the backend is now a
+    // real deployment with a Let's Encrypt-issued certificate.
+    WiFiClientSecure client;
+    client.setCACert(ISRG_ROOT_X1);
+
+    HTTPClient http;
+    http.setConnectTimeout(API_TIMEOUT_MS);
+    http.setTimeout(API_TIMEOUT_MS);
+
+    if (!http.begin(client, API_ENDPOINT)) {
+      Serial.println("[API] begin() failed for " + String(API_ENDPOINT));
+      return;
     }
-  }
 
-  void publishOnlineStatus(bool online) {
-    StaticJsonDocument<64> doc;
-    doc["status"] = online ? "online" : "offline";
-    doc["timestamp"] = millis();
-    char buffer[64];
-    serializeJson(doc, buffer);
-    mqttClient.publish(onlineTopic.c_str(), buffer, true);
-  }
+    http.addHeader("Content-Type", "application/json");
+    Serial.println("[API] POST " + String(API_ENDPOINT) + " -> " + String(payload));
 
-  void update() {
-    if (mqttClient.connected()) mqttClient.loop();
-  }
+    int code = http.POST(String(payload));
+    if (code > 0) {
+      Serial.println("[API] Response " + String(code));
+      lastGlassState = glassPresent;
+      lastStateValid = true;
+    } else {
+      Serial.println("[API] POST failed: " + http.errorToString(code));
+    }
 
-  bool isConnected() { return mqttClient.connected(); }
+    http.end();
+  }
 };
 
-MQTTManager mqttManager;
+ApiClient apiClient;
+
+// Queue a glass-status POST instead of sending it inline. Safe to call from
+// the main loop (Core 1 / loop task) at any time.
+void queueGlassStatus(bool glassPresent) {
+  ApiRequest req{ glassPresent, millis() };
+  if (apiQueue == NULL || xQueueSend(apiQueue, &req, 0) != pdTRUE) {
+    Serial.println("[API] Queue full or not ready, dropping event");
+  }
+}
+
+// Dedicated task that owns all outbound HTTP calls. Runs at low priority so
+// it never starves the button/state-machine tasks; it simply blocks on the
+// queue until there's something to send.
+void apiSenderTask(void* parameter) {
+  Serial.println("[TASK] API sender started on core " + String(xPortGetCoreID()));
+  ApiRequest req;
+  while (true) {
+    if (xQueueReceive(apiQueue, &req, portMAX_DELAY) == pdTRUE) {
+      apiClient.sendGlassStatus(req.glassPresent, req.timestamp);
+    }
+  }
+}
 
 // ============================================================================
-// WEB SERVER SETUP
+// WEB SERVER SETUP  (WiFi-only provisioning)
 // ============================================================================
 
 void setupWebServer() {
@@ -495,7 +564,7 @@ void setupWebServer() {
   });
 
   webServer.on("/", HTTP_GET, []() {
-    String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.container{background:white;border-radius:20px;padding:40px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}.logo{text-align:center;margin-bottom:30px;font-size:48px}.title{text-align:center;color:#333;margin-bottom:10px;font-size:24px}.subtitle{text-align:center;color:#666;margin-bottom:30px;font-size:14px}.device-id{background:#f0f0f0;padding:10px;border-radius:8px;text-align:center;margin-bottom:30px;font-size:12px;color:#666}.form-group{margin-bottom:20px}label{display:block;margin-bottom:8px;color:#333;font-weight:500;font-size:14px}input{width:100%;padding:12px;border:2px solid #e0e0e0;border-radius:8px;font-size:14px;transition:border-color .3s}input:focus{outline:none;border-color:#667eea}.btn{width:100%;padding:14px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;transition:transform .2s}.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(0)}.status{margin-top:20px;padding:12px;border-radius:8px;text-align:center;font-size:14px;display:none}.status.success{background:#d4edda;color:#155724;display:block}.status.error{background:#f8d7da;color:#721c24;display:block}</style></head><body><div class='container'><div class='logo'>🥤</div><h1 class='title'>Zinzino Coaster</h1><p class='subtitle'>Configure your smart coaster</p><div class='device-id'>Device ID: " + deviceId + "</div><form id='configForm'><div class='form-group'><label>WiFi Network</label><input type='text' name='ssid' required placeholder='Enter WiFi SSID'></div><div class='form-group'><label>WiFi Password</label><input type='password' name='password' required placeholder='Enter WiFi password'></div><div class='form-group'><label>MQTT Broker</label><input type='text' name='broker' required placeholder='mqtt.example.com'></div><div class='form-group'><label>MQTT Port</label><input type='number' name='port' value='1883' required></div><div class='form-group'><label>MQTT Username (optional)</label><input type='text' name='mqttUser' placeholder='Leave blank if not required'></div><div class='form-group'><label>MQTT Password (optional)</label><input type='password' name='mqttPass' placeholder='Leave blank if not required'></div><button type='submit' class='btn'>Connect</button></form><div id='status' class='status'></div></div><script>document.getElementById('configForm').addEventListener('submit',async function(e){e.preventDefault();const btn=e.target.querySelector('.btn');const status=document.getElementById('status');btn.disabled=true;btn.textContent='Connecting...';const formData={ssid:e.target.ssid.value,password:e.target.password.value,broker:e.target.broker.value,port:parseInt(e.target.port.value),mqttUser:e.target.mqttUser.value,mqttPass:e.target.mqttPass.value};try{const response=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(formData)});const result=await response.json();if(result.success){status.className='status success';status.textContent='✓ Configuration saved! Device is connecting...';setTimeout(()=>{window.location.reload()},3000)}else{status.className='status error';status.textContent='✗ '+result.message;btn.disabled=false;btn.textContent='Connect'}}catch(error){status.className='status error';status.textContent='✗ Connection failed. Please try again.';btn.disabled=false;btn.textContent='Connect'}});</script></body></html>";
+    String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.container{background:white;border-radius:20px;padding:40px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}.logo{text-align:center;margin-bottom:30px;font-size:48px}.title{text-align:center;color:#333;margin-bottom:10px;font-size:24px}.subtitle{text-align:center;color:#666;margin-bottom:30px;font-size:14px}.device-id{background:#f0f0f0;padding:10px;border-radius:8px;text-align:center;margin-bottom:30px;font-size:12px;color:#666}.form-group{margin-bottom:20px}label{display:block;margin-bottom:8px;color:#333;font-weight:500;font-size:14px}input{width:100%;padding:12px;border:2px solid #e0e0e0;border-radius:8px;font-size:14px;transition:border-color .3s}input:focus{outline:none;border-color:#667eea}.btn{width:100%;padding:14px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;transition:transform .2s}.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(0)}.status{margin-top:20px;padding:12px;border-radius:8px;text-align:center;font-size:14px;display:none}.status.success{background:#d4edda;color:#155724;display:block}.status.error{background:#f8d7da;color:#721c24;display:block}</style></head><body><div class='container'><div class='logo'>🥤</div><h1 class='title'>Zinzino Coaster</h1><p class='subtitle'>Configure your smart coaster</p><div class='device-id'>Device ID: " + deviceId + "</div><form id='configForm'><div class='form-group'><label>WiFi Network</label><input type='text' name='ssid' required placeholder='Enter WiFi SSID'></div><div class='form-group'><label>WiFi Password</label><input type='password' name='password' required placeholder='Enter WiFi password'></div><button type='submit' class='btn'>Connect</button></form><div id='status' class='status'></div></div><script>document.getElementById('configForm').addEventListener('submit',async function(e){e.preventDefault();const btn=e.target.querySelector('.btn');const status=document.getElementById('status');btn.disabled=true;btn.textContent='Connecting...';const formData={ssid:e.target.ssid.value,password:e.target.password.value};try{const response=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(formData)});const result=await response.json();if(result.success){status.className='status success';status.textContent='✓ Configuration saved! Device is connecting...';setTimeout(()=>{window.location.reload()},3000)}else{status.className='status error';status.textContent='✗ '+result.message;btn.disabled=false;btn.textContent='Connect'}}catch(error){status.className='status error';status.textContent='✗ Connection failed. Please try again.';btn.disabled=false;btn.textContent='Connect'}});</script></body></html>";
     webServer.send(200, "text/html", html);
   });
 
@@ -510,10 +579,6 @@ void setupWebServer() {
 
     configManager.config.wifiSSID = doc["ssid"].as<String>();
     configManager.config.wifiPassword = doc["password"].as<String>();
-    configManager.config.mqttBroker = doc["broker"].as<String>();
-    configManager.config.mqttPort = doc["port"];
-    configManager.config.mqttUser = doc["mqttUser"].as<String>();
-    configManager.config.mqttPassword = doc["mqttPass"].as<String>();
     configManager.save();
 
     webServer.send(200, "application/json", "{\"success\":true,\"message\":\"Configuration saved\"}");
@@ -536,9 +601,9 @@ void checkFactoryReset() {
     Serial.println("\n========================================");
     Serial.println("   FACTORY RESET IN PROGRESS");
     Serial.println("========================================\n");
-    
+
     statusLED.setPattern(5);
-    
+
     // Stop all services
     Serial.println("[FACTORY RESET] Stopping WiFi...");
     if (wifiManager.isAPMode()) {
@@ -546,16 +611,16 @@ void checkFactoryReset() {
     }
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
-    
+
     // Visual feedback - rapid blinking
     Serial.println("[FACTORY RESET] Clearing configuration...");
     for (int i = 0; i < 20; i++) {
       statusLED.update();
       delay(100);
     }
-    
+
     configManager.clear();
-    
+
     Serial.println("[FACTORY RESET] Configuration cleared!");
     Serial.println("[FACTORY RESET] Restarting device...\n");
     delay(1000);
@@ -630,8 +695,6 @@ void handleStateConnecting() {
       return;
   }
 
-  mqttManager.init();
-
   if (MDNS.begin(deviceId.c_str())) {
     Serial.println("[MDNS] Started: " + deviceId + ".local");
     MDNS.addService("http", "tcp", 80);
@@ -645,6 +708,8 @@ void handleStateConnected() {
     Serial.println("[STATE] CONNECTED");
     previousState = currentState;
     statusLED.setPattern(3);
+    // Send the current glass state once so the server has an initial value.
+    queueGlassStatus(digitalRead(BUTTON_GLASS_PIN) == LOW);
   }
 
   checkFactoryReset();
@@ -655,9 +720,6 @@ void handleStateConnected() {
     return;
   }
 
-  if (!mqttManager.isConnected()) mqttManager.connect();
-  mqttManager.update();
-
   // Check provision button for re-provisioning (flag set by the Core 0 task)
   if (provisionRequested) {
     provisionRequested = false;
@@ -666,11 +728,11 @@ void handleStateConnected() {
     return;
   }
 
-  // Monitor glass status and publish
+  // Monitor glass status and queue it for the API sender task on change
   bool glassPresent = false;
   if (buttonManager.checkGlassStatus(glassPresent)) {
     Serial.println("[GLASS] Status: " + String(glassPresent ? "ON" : "OFF"));
-    mqttManager.publishGlassStatus(glassPresent);
+    queueGlassStatus(glassPresent);
   }
 }
 
@@ -696,15 +758,21 @@ void setup() {
   delay(2000);
 
   Serial.println("\n\n=================================");
-  Serial.println("Zinzino Smart Coaster v1.0.1");
+  Serial.println("Zinzino Smart Coaster (HTTP) v1.0.2");
   Serial.println("=================================\n");
 
-  deviceId = String((uint32_t)ESP.getEfuseMac(), HEX);
-  deviceId.toUpperCase();
+  // Use the full 6-byte efuse MAC (12 hex chars) instead of truncating to
+  // the low 32 bits, to avoid unnecessary device_id collisions.
+  uint64_t mac = ESP.getEfuseMac();
+  char idBuf[13];
+  snprintf(idBuf, sizeof(idBuf), "%04X%08X",
+           (uint16_t)(mac >> 32), (uint32_t)mac);
+  deviceId = String(idBuf);
   apSSID = "Zinzino_" + deviceId;
 
   Serial.println("Device ID: " + deviceId);
   Serial.println("AP SSID: " + apSSID);
+  Serial.println("API endpoint: " + String(API_ENDPOINT));
 
   statusLED.init();
   buttonManager.init();
@@ -712,6 +780,20 @@ void setup() {
   // Glass LED: pulses for 3s whenever a glass is placed or removed
   pinMode(LED_GLASS_PIN, OUTPUT);
   digitalWrite(LED_GLASS_PIN, LOW);
+
+  // Queue + task for outbound API calls, decoupled from the main loop so a
+  // slow/blocking POST never stalls the state machine or the glass LED.
+  apiQueue = xQueueCreate(API_QUEUE_LENGTH, sizeof(ApiRequest));
+
+  xTaskCreatePinnedToCore(
+    apiSenderTask,
+    "ApiSender",
+    API_TASK_STACK_SIZE,
+    NULL,
+    1,                     // Priority (low — never starves button handling)
+    &apiTaskHandle,
+    0
+  );
 
   // Create button monitoring task on Core 0 with high priority
   xTaskCreatePinnedToCore(
@@ -731,7 +813,7 @@ void loop() {
   statusLED.update();
 
   // Glass LED: pulse on for 3s on every glass change (placed or removed),
-  // then off. Non-blocking (millis-based) and independent of WiFi/MQTT.
+  // then off. Non-blocking (millis-based) and independent of WiFi/API.
   static bool glassLast = (digitalRead(BUTTON_GLASS_PIN) == LOW);
   static unsigned long glassLedStart = 0;
   static bool glassLedOn = false;
